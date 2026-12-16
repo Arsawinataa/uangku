@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101714">
+  <meta name="description" content="Catat pemasukan, pengeluaran, hutang, dan investasi emas secara lokal.">
+  <title>Uangku — Keuangan Pribadi</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Uangku, beranda">
+        <span class="brand-mark" aria-hidden="true">u</span>
+        <span>uangku<span class="brand-period">.</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="local-badge"><span aria-hidden="true"></span> Data tersimpan di perangkat ini</span>
+        <button class="button button-quiet" id="themeToggle" type="button" aria-label="Ganti tema">☼ <span>Tema</span></button>
+        <button class="button button-quiet" id="exportButton" type="button">Export JSON</button>
+        <button class="button button-primary button-small" id="importButton" type="button">Import JSON</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </header>
+
+    <main>
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow" id="todayLabel">RINGKASAN KEUANGAN</p>
+          <h1>Keuanganmu, <span>lebih teratur.</span></h1>
+          <p class="welcome-copy">Pantau setiap rupiah dan lihat perkembangan keuanganmu.</p>
+        </div>
+        <div class="month-pill"><span class="pulse-dot"></span><span id="currentMonthLabel">Bulan ini</span></div>
+      </section>
+
+      <section class="summary-grid" aria-label="Ringkasan keuangan">
+        <article class="summary-card balance-card">
+          <div class="card-heading">
+            <span class="card-icon balance-icon" aria-hidden="true">↗</span>
+            <span class="card-label">Saldo utama</span>
+            <button class="icon-button" id="adjustBalanceButton" type="button" aria-label="Atur saldo utama" title="Atur saldo utama">•••</button>
+          </div>
+          <div class="amount-inline">
+            <p class="balance-amount" id="balanceValue" data-privacy-value="balance">Rp 0</p>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="balance" aria-label="Sembunyikan saldo utama" aria-pressed="false" title="Sembunyikan saldo utama">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <p class="card-footnote">Saldo tersedia saat ini</p>
+          <div class="balance-breakdown" aria-label="Rincian saldo per akun">
+            <div class="balance-account-row">
+              <span>Dompet biasa</span>
+              <span class="account-amount-group">
+                <strong id="cashBalance" data-privacy-value="cash">Rp 0</strong>
+                <button class="privacy-toggle account-privacy-toggle" type="button" data-privacy-toggle="cash" aria-label="Sembunyikan saldo dompet" aria-pressed="false" title="Sembunyikan saldo dompet">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+              </span>
+            </div>
+            <div class="balance-account-row">
+              <span>Dompet digital/Rekening</span>
+              <span class="account-amount-group">
+                <strong id="digitalBalance" data-privacy-value="digital">Rp 0</strong>
+                <button class="privacy-toggle account-privacy-toggle" type="button" data-privacy-toggle="digital" aria-label="Sembunyikan saldo digital/rekening" aria-pressed="false" title="Sembunyikan saldo digital/rekening">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="text-action" type="button" data-action="transfer">⇄ Transfer antar akun</button>
+          </div>
+        </article>
+
+        <article class="summary-card">
+          <div class="card-heading">
+            <span class="card-icon debt-icon" aria-hidden="true">↔</span>
+            <span class="card-label">Total hutang</span>
+          </div>
+          <div class="amount-inline">
+            <p class="metric-amount" id="debtValue" data-privacy-value="debt">Rp 0</p>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="debt" aria-label="Sembunyikan total hutang" aria-pressed="false" title="Sembunyikan total hutang">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <div class="card-actions">
+            <button class="text-action" type="button" data-action="debt-add">＋ Tambah Hutang</button>
+            <button class="text-action muted-action" type="button" data-action="debt-pay">− Bayar Hutang</button>
+          </div>
+        </article>
+
+        <article class="summary-card">
+          <div class="card-heading">
+            <span class="card-icon receivable-icon" aria-hidden="true">↗</span>
+            <span class="card-label">Piutang saya</span>
+          </div>
+          <div class="amount-inline">
+            <p class="metric-amount" id="receivableValue" data-privacy-value="receivable">Rp 0</p>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="receivable" aria-label="Sembunyikan piutang" aria-pressed="false" title="Sembunyikan piutang">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <p class="card-footnote">Belum dikembalikan</p>
+          <p class="card-footnote receivable-totals" id="receivableTotals" data-privacy-value="receivable">Dipinjamkan Rp 0 · Dikembalikan Rp 0</p>
+          <div class="card-actions">
+            <button class="text-action" type="button" data-action="loan-out">＋ Pinjamkan Uang</button>
+            <button class="text-action muted-action" type="button" data-action="loan-return">✓ Catat Kembali</button>
+          </div>
+        </article>
+
+        <article class="summary-card">
+          <div class="card-heading">
+            <span class="card-icon gold-icon" aria-hidden="true">✦</span>
+            <span class="card-label">Investasi emas</span>
+          </div>
+          <p class="metric-amount" id="goldWeightValue">0,00 gr</p>
+          <p class="card-footnote gold-value-line"><span id="goldValue" data-privacy-value="gold">Nilai tercatat Rp 0</span>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="gold" aria-label="Sembunyikan investasi emas" aria-pressed="false" title="Sembunyikan investasi emas">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </p>
+          <div class="card-actions">
+            <button class="text-action" type="button" data-action="gold-buy">＋ Beli Emas</button>
+            <button class="text-action muted-action" type="button" data-action="gold-sell">− Jual Emas</button>
+          </div>
+        </article>
+
+        <article class="summary-card">
+          <div class="card-heading">
+            <span class="card-icon income-icon" aria-hidden="true">↓</span>
+            <span class="card-label" id="incomeLabel">Pemasukan bulan ini</span>
+          </div>
+          <div class="amount-inline">
+            <p class="metric-amount" id="incomeValue" data-privacy-value="income">Rp 0</p>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="income" aria-label="Sembunyikan pemasukan" aria-pressed="false" title="Sembunyikan pemasukan">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <p class="card-footnote" id="incomeCaption">Akumulasi bulan berjalan</p>
+        </article>
+
+        <article class="summary-card">
+          <div class="card-heading">
+            <span class="card-icon expense-icon" aria-hidden="true">↑</span>
+            <span class="card-label" id="expenseLabel">Pengeluaran bulan ini</span>
+          </div>
+          <div class="amount-inline">
+            <p class="metric-amount" id="expenseValue" data-privacy-value="expense">Rp 0</p>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="expense" aria-label="Sembunyikan pengeluaran" aria-pressed="false" title="Sembunyikan pengeluaran">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <p class="card-footnote" id="expenseCaption">Akumulasi bulan berjalan</p>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel transaction-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">CATAT AKTIVITAS</p>
+              <h2>Transaksi baru</h2>
+            </div>
+            <span class="panel-spark" aria-hidden="true">✳</span>
+          </div>
+          <form id="transactionForm" class="transaction-form">
+            <fieldset class="type-picker">
+              <legend class="sr-only">Tipe transaksi</legend>
+              <label class="type-option selected" id="incomeOption">
+                <input type="radio" name="type" value="income" checked>
+                <span class="type-symbol">＋</span> Pemasukan
+              </label>
+              <label class="type-option" id="expenseOption">
+                <input type="radio" name="type" value="expense">
+                <span class="type-symbol">−</span> Pengeluaran
+              </label>
+            </fieldset>
+
+            <label class="field-label" for="description">Keterangan</label>
+            <input class="text-input" id="description" name="description" type="text" maxlength="120" placeholder="Contoh: Gaji bulanan" required>
+
+            <label class="field-label" for="transactionCategory">Kategori</label>
+            <select class="text-input" id="transactionCategory" name="category"></select>
+
+            <label class="field-label" for="amount">Nominal</label>
+            <div class="input-with-prefix">
+              <span>Rp</span>
+              <input class="text-input money-input" id="amount" name="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" required>
+            </div>
+
+            <label class="field-label" id="transactionAccountLabel" for="transactionAccount">Pilih akun tujuan pemasukan</label>
+            <select class="text-input account-select" id="transactionAccount" name="account">
+              <option value="cash">Dompet biasa</option>
+              <option value="digital">Dompet digital/Rekening</option>
+            </select>
+
+            <label class="field-label" for="transactionDate">Tanggal</label>
+            <input class="text-input date-input" id="transactionDate" name="date" type="date" required>
+
+            <button class="button button-primary submit-button" type="submit">Simpan transaksi <span aria-hidden="true">→</span></button>
+          </form>
+        </article>
+
+        <article class="panel history-panel">
+          <div class="history-heading">
+            <div>
+              <p class="eyebrow">AKTIVITASMU</p>
+              <h2>Riwayat transaksi</h2>
+            </div>
+            <div class="history-filters">
+              <label class="select-wrap">
+                <span class="sr-only">Pilih tampilan riwayat</span>
+                <select id="historyViewMode" aria-label="Pilih tampilan riwayat">
+                  <option value="month">Bulanan</option>
+                  <option value="day">Harian</option>
+                </select>
+                <span class="select-chevron" aria-hidden="true">⌄</span>
+              </label>
+              <label class="select-wrap" id="monthFilterWrap">
+                <span class="sr-only">Pilih bulan riwayat</span>
+                <select id="monthFilter" aria-label="Pilih bulan riwayat"></select>
+                <span class="select-chevron" aria-hidden="true">⌄</span>
+              </label>
+              <label class="date-filter-wrap" id="dayFilterWrap" hidden>
+                <span class="sr-only">Pilih tanggal riwayat</span>
+                <input class="date-filter" id="dayFilter" type="date" aria-label="Pilih tanggal riwayat">
+              </label>
+            </div>
+          </div>
+          <p class="history-totals-caption" id="historyTotalsCaption">Rekap bulanan</p>
+          <div class="history-totals" id="historyTotals" aria-live="polite"></div>
+          <div class="transaction-list" id="transactionList" aria-live="polite"></div>
+          <div class="empty-state" id="emptyState" hidden>
+            <span class="empty-icon" aria-hidden="true">✳</span>
+            <p id="emptyStateMessage">Belum ada transaksi di bulan ini.</p>
+            <span>Transaksimu akan muncul di sini.</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="content-grid extra-grid">
+        <article class="panel budget-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">KENDALIKAN PENGELUARAN</p>
+              <h2>Anggaran bulanan</h2>
+            </div>
+            <span class="panel-spark" aria-hidden="true">◷</span>
+          </div>
+          <p class="section-caption" id="budgetMonthLabel">Anggaran bulan ini</p>
+          <form id="budgetForm" class="budget-form">
+            <label class="field-label" for="budgetCategory">Kategori pengeluaran</label>
+            <select class="text-input" id="budgetCategory" name="category" required></select>
+            <label class="field-label" for="budgetAmount">Batas per bulan</label>
+            <div class="input-with-prefix">
+              <span>Rp</span>
+              <input class="text-input money-input" id="budgetAmount" name="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" required>
+            </div>
+            <button class="button button-primary" type="submit">Simpan anggaran</button>
+          </form>
+          <div class="budget-list" id="budgetList"></div>
+          <div class="empty-state compact-empty" id="budgetEmpty">
+            <p>Belum ada anggaran untuk bulan ini.</p>
+            <span>Tambahkan batas untuk kategori pengeluaran.</span>
+          </div>
+        </article>
+
+        <article class="panel report-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">LIHAT PERKEMBANGAN</p>
+              <h2>Tren keuangan</h2>
+            </div>
+            <span class="panel-spark" aria-hidden="true">⌁</span>
+          </div>
+          <p class="section-caption" id="reportPeriodLabel">6 bulan terakhir</p>
+          <div class="report-legend" aria-hidden="true">
+            <span class="income-legend">Pemasukan</span>
+            <span class="expense-legend">Pengeluaran</span>
+          </div>
+          <div class="report-chart" id="monthlyReportChart" role="img" aria-label="Grafik pemasukan dan pengeluaran bulanan"></div>
+        </article>
+      </section>
+
+      <section class="panel recurring-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">OTOMATIS SAAT APLIKASI DIBUKA</p>
+            <h2>Transaksi berulang</h2>
+          </div>
+          <span class="panel-spark" aria-hidden="true">↻</span>
+        </div>
+        <p class="section-caption">Transaksi bulanan dibuat satu kali saat aplikasi dibuka pada atau setelah tanggal jadwalnya.</p>
+        <form id="recurringForm" class="recurring-form">
+          <div>
+            <label class="field-label" for="recurringType">Tipe</label>
+            <select class="text-input" id="recurringType" name="type">
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="recurringDescription">Keterangan</label>
+            <input class="text-input" id="recurringDescription" name="description" type="text" maxlength="120" placeholder="Contoh: Internet bulanan" required>
+          </div>
+          <div>
+            <label class="field-label" for="recurringCategory">Kategori</label>
+            <select class="text-input" id="recurringCategory" name="category" required></select>
+          </div>
+          <div>
+            <label class="field-label" for="recurringAmount">Nominal</label>
+            <div class="input-with-prefix">
+              <span>Rp</span>
+              <input class="text-input money-input" id="recurringAmount" name="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" required>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="recurringAccount">Akun</label>
+            <select class="text-input" id="recurringAccount" name="account">
+              <option value="cash">Dompet biasa</option>
+              <option value="digital">Dompet digital/Rekening</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="recurringDay">Tanggal setiap bulan</label>
+            <input class="text-input" id="recurringDay" name="day" type="number" min="1" max="28" value="1" required>
+          </div>
+          <button class="button button-primary recurring-submit" type="submit">Tambah jadwal</button>
+        </form>
+        <div class="recurring-list" id="recurringList"></div>
+        <div class="empty-state compact-empty" id="recurringEmpty">
+          <p>Belum ada transaksi berulang.</p>
+          <span>Jadwal hanya berjalan lokal saat aplikasi dibuka.</span>
+        </div>
+      </section>
+    </main>
+    <footer><span>Uangku</span> · Keuangan pribadi, tetap pribadi. Data hanya tersimpan di browser ini.</footer>
+  </div>
+
+  <dialog class="action-dialog" id="actionDialog" aria-labelledby="dialogTitle">
+    <form id="actionForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">KELOLA KEUANGAN</p>
+          <h2 id="dialogTitle">Aksi</h2>
+        </div>
+        <button class="icon-button dialog-close" type="button" id="dialogClose" aria-label="Tutup">×</button>
+      </div>
+      <div id="dialogFields"></div>
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" id="dialogCancel">Batal</button>
+        <button class="button button-primary" type="submit" id="dialogSubmit">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
