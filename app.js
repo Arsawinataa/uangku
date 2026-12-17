@@ -11,7 +11,6 @@
     digital: "saldo digital/rekening",
     debt: "total hutang",
     receivable: "piutang",
-    gold: "investasi emas",
     income: "pemasukan",
     expense: "pengeluaran"
   };
@@ -67,8 +66,7 @@
     digitalOpeningBalance: 0,
     activeMonth: currentMonth(),
     months: { [currentMonth()]: [] },
-    budgets: {},
-    recurringTransactions: []
+    budgets: {}
   });
 
   function isValidEntry(entry) {
@@ -92,18 +90,6 @@
       (entry.addToBalance === undefined || typeof entry.addToBalance === "boolean");
   }
 
-  function isValidRecurringTransaction(item) {
-    return item && typeof item === "object" &&
-      typeof item.id === "string" &&
-      (item.type === "income" || item.type === "expense") &&
-      typeof item.description === "string" &&
-      Number.isFinite(item.amount) && item.amount > 0 &&
-      typeof item.category === "string" &&
-      (item.account === "cash" || item.account === "digital") &&
-      Number.isInteger(item.day) && item.day >= 1 && item.day <= 28 &&
-      typeof item.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate);
-  }
-
   function isValidData(data) {
     if (!data || typeof data !== "object" || data.schemaVersion !== 1 ||
         !Number.isFinite(data.openingBalance) ||
@@ -119,9 +105,7 @@
         /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && budgets && typeof budgets === "object" && !Array.isArray(budgets) &&
         Object.entries(budgets).every(([category, amount]) =>
           typeof category === "string" && Number.isFinite(amount) && amount > 0));
-    const validRecurrences = data.recurringTransactions === undefined ||
-      Array.isArray(data.recurringTransactions) && data.recurringTransactions.every(isValidRecurringTransaction);
-    return validMonths && validBudgets && validRecurrences;
+    return validMonths && validBudgets;
   }
 
   function loadData() {
@@ -137,7 +121,7 @@
       const parsed = JSON.parse(raw);
       if (!isValidData(parsed)) throw new Error("Struktur data tidak sesuai.");
       if (!parsed.budgets) parsed.budgets = {};
-      if (!parsed.recurringTransactions) parsed.recurringTransactions = [];
+      delete parsed.recurringTransactions;
       return parsed;
     } catch (error) {
       alert(`Data tersimpan tidak dapat dibaca: ${error.message}\nData baru tidak akan menimpa cadangan yang rusak sampai kamu menyimpan perubahan.`);
@@ -207,8 +191,6 @@
     let debt = 0;
     let lentTotal = 0;
     let returnedTotal = 0;
-    let goldGrams = 0;
-    let goldCost = 0;
     let cashChanges = 0;
     let digitalChanges = 0;
 
@@ -228,18 +210,6 @@
       if (entry.type === "debt-pay") debt -= entry.amount;
       if (entry.type === "loan-out") lentTotal += entry.amount;
       if (entry.type === "loan-return") returnedTotal += entry.amount;
-      if (entry.type === "gold-buy") {
-        goldGrams += entry.grams;
-        goldCost += entry.amount;
-      }
-      if (entry.type === "gold-sell") {
-        const ownedBeforeSale = goldGrams;
-        const costRemoved = ownedBeforeSale > 0
-          ? goldCost * Math.min(entry.grams, ownedBeforeSale) / ownedBeforeSale
-          : 0;
-        goldGrams -= entry.grams;
-        goldCost -= costRemoved;
-      }
     }
     const cashBalance = data.openingBalance + cashChanges;
     const digitalBalance = (data.digitalOpeningBalance || 0) + digitalChanges;
@@ -250,9 +220,7 @@
       debt: Math.max(0, debt),
       lentTotal,
       returnedTotal,
-      receivable: Math.max(0, lentTotal - returnedTotal),
-      goldGrams: Math.max(0, goldGrams),
-      goldCost: Math.max(0, goldCost)
+      receivable: Math.max(0, lentTotal - returnedTotal)
     };
   }
 
@@ -289,8 +257,6 @@
     $("#debtValue").textContent = formatMoney(totals.debt);
     $("#receivableValue").textContent = formatMoney(totals.receivable);
     $("#receivableTotals").textContent = `Dipinjamkan ${formatMoney(totals.lentTotal)} · Dikembalikan ${formatMoney(totals.returnedTotal)}`;
-    $("#goldWeightValue").textContent = `${decimalFormat.format(totals.goldGrams)} gr`;
-    $("#goldValue").textContent = `Nilai tercatat ${formatMoney(totals.goldCost)}`;
     $("#incomeValue").textContent = formatMoney(monthly.income);
     $("#expenseValue").textContent = formatMoney(monthly.expense);
     $("#incomeLabel").textContent = selectedMonth === currentMonth() ? "Pemasukan bulan ini" : `Pemasukan · ${formatMonth(selectedMonth)}`;
@@ -439,81 +405,6 @@
     }
   }
 
-  function recurringDate(month, day) {
-    return `${month}-${String(day).padStart(2, "0")}`;
-  }
-
-  function processRecurringTransactions() {
-    const today = todayISO();
-    const thisMonth = monthForDate(today);
-    let changed = false;
-    for (const schedule of data.recurringTransactions) {
-      let month = monthForDate(schedule.startDate);
-      while (month <= thisMonth) {
-        const dueDate = recurringDate(month, schedule.day);
-        if (dueDate >= schedule.startDate && dueDate <= today) {
-          if (!data.months[month]) data.months[month] = [];
-          const alreadyCreated = data.months[month].some((entry) =>
-            entry.recurringId === schedule.id && entry.date === dueDate);
-          if (!alreadyCreated) {
-            data.months[month].push({
-              id: `${schedule.id}-${dueDate}`,
-              recurringId: schedule.id,
-              type: schedule.type,
-              description: schedule.description,
-              amount: schedule.amount,
-              category: schedule.category,
-              account: schedule.account,
-              date: dueDate,
-              createdAt: new Date(`${dueDate}T12:00:00`).toISOString()
-            });
-            changed = true;
-          }
-        }
-        month = shiftMonth(month, 1);
-      }
-    }
-    if (changed) saveData();
-  }
-
-  function renderRecurringTransactions() {
-    const list = $("#recurringList");
-    list.replaceChildren();
-    const schedules = data.recurringTransactions;
-    $("#recurringEmpty").hidden = schedules.length > 0;
-    for (const schedule of schedules) {
-      const row = document.createElement("div");
-      row.className = "recurring-row";
-      const details = document.createElement("div");
-      const name = document.createElement("div");
-      name.className = "recurring-name";
-      name.textContent = schedule.description;
-      const meta = document.createElement("div");
-      meta.className = "recurring-meta";
-      const typeLabel = schedule.type === "income" ? "Pemasukan" : "Pengeluaran";
-      const accountLabel = schedule.account === "digital" ? "Dompet digital/Rekening" : "Dompet biasa";
-      meta.textContent = `${typeLabel} · ${schedule.category} · ${accountLabel} · tanggal ${schedule.day} tiap bulan`;
-      details.append(name, meta);
-      const amount = document.createElement("span");
-      amount.className = "sensitive-amount";
-      amount.dataset.privacyValue = schedule.type;
-      amount.textContent = formatMoney(schedule.amount);
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "budget-remove";
-      remove.textContent = "Hapus";
-      remove.setAttribute("aria-label", `Hapus jadwal ${schedule.description}`);
-      remove.addEventListener("click", () => {
-        if (!confirm(`Hapus jadwal "${schedule.description}"? Catatan yang sudah dibuat tetap tersimpan.`)) return;
-        data.recurringTransactions = data.recurringTransactions.filter((item) => item.id !== schedule.id);
-        saveData();
-        render();
-      });
-      row.append(details, amount, remove);
-      list.append(row);
-    }
-  }
-
   function syncHistoryControls() {
     $("#historyViewMode").value = historyViewMode;
     $("#monthFilterWrap").hidden = historyViewMode === "day";
@@ -552,7 +443,9 @@
       const accountLabel = entry.account === "digital" ? "Dompet digital/Rekening" : "Dompet biasa";
       const accountDetail = entry.type === "transfer"
         ? `${entry.fromAccount === "digital" ? "Dompet digital/Rekening" : "Dompet biasa"} → ${entry.toAccount === "digital" ? "Dompet digital/Rekening" : "Dompet biasa"}`
-        : accountLabel;
+        : entry.type === "debt-pay"
+          ? entry.account === "digital" ? "Pembayaran digital · Dompet digital/Rekening" : "Pembayaran tunai · uang fisik"
+          : accountLabel;
       const categoryDetail = entry.category ? ` · ${entry.category}` : "";
       meta.textContent = `${entryLabel(entry)} · ${dateFormat.format(new Date(`${entry.date}T00:00:00`))} · ${accountDetail}${categoryDetail}${entry.grams ? ` · ${decimalFormat.format(entry.grams)} gr` : ""}`;
       details.append(description, meta);
@@ -562,7 +455,7 @@
       amount.dataset.privacyValue = entry.type === "income" ? "income" :
         entry.type === "expense" ? "expense" :
           entry.type === "debt-add" || entry.type === "debt-pay" ? "debt" :
-            entry.type.startsWith("gold") ? "gold" : entry.type === "transfer" ? "balance" : "receivable";
+            entry.type.startsWith("gold") ? "balance" : entry.type === "transfer" ? "balance" : "receivable";
       const sign = entry.type === "income" || entry.type === "debt-add" || entry.type === "gold-sell" || entry.type === "loan-return" ? "+" : entry.type === "expense" || entry.type === "debt-pay" || entry.type === "gold-buy" || entry.type === "loan-out" ? "−" : "";
       amount.textContent = `${sign}${formatMoney(entry.amount)}`;
 
@@ -585,7 +478,6 @@
     renderEntries();
     renderBudgets();
     renderMonthlyReport();
-    renderRecurringTransactions();
     applyPrivacyState();
   }
 
@@ -657,6 +549,11 @@
     return `<div class="dialog-field"><label class="field-label" for="dialog-${name}">${label}</label><select class="text-input account-select" id="dialog-${name}" name="${name}"><option value="cash"${cashSelected}>Dompet biasa</option><option value="digital"${digitalSelected}>Dompet digital/Rekening</option></select></div>`;
   }
 
+  function debtPaymentMethodMarkup() {
+    const totals = calculateTotals();
+    return `<div class="dialog-field"><label class="field-label" for="dialog-account">Bentuk pembayaran</label><select class="text-input account-select" id="dialog-account" name="account"><option value="cash">Tunai · uang fisik (Dompet biasa)</option><option value="digital">Digital · dompet digital/rekening</option></select><p class="dialog-hint payment-balance-hint" id="paymentBalanceHint">Saldo dompet biasa: <strong data-privacy-value="cash">${formatMoney(totals.cashBalance)}</strong></p></div>`;
+  }
+
   function checkboxMarkup(name, label, checked) {
     return `<label class="dialog-check"><input type="checkbox" name="${name}"${checked ? " checked" : ""}>${label}</label>`;
   }
@@ -670,8 +567,6 @@
       "loan-out": ["Pinjamkan uang", "Catat uang dipinjamkan"],
       "loan-return": ["Catat uang kembali", "Catat pengembalian"],
       transfer: ["Transfer antar akun", "Pindahkan saldo"],
-      "gold-buy": ["Beli emas", "Catat pembelian"],
-      "gold-sell": ["Jual emas", "Catat penjualan"],
       "balance-adjust": ["Atur saldo utama", "Simpan saldo"]
     };
     $("#dialogTitle").textContent = titles[action][0];
@@ -693,25 +588,14 @@
       markup = `<p class="dialog-hint">Sisa hutang: <strong data-privacy-value="debt">${formatMoney(calculateTotals().debt)}</strong>. Pembayaran dihitung sebagai pengeluaran bulan ini.</p>` +
         fieldMarkup("Keterangan", "description", { placeholder: "Contoh: Cicilan bulanan" }) +
         fieldMarkup("Nominal pembayaran", "amount", { money: true, placeholder: "0" }) +
-        accountFieldMarkup() +
-        checkboxMarkup("deductFromBalance", "Potong dari Saldo Utama", true);
+        debtPaymentMethodMarkup() +
+        checkboxMarkup("deductFromBalance", "Potong dari saldo akun pembayaran", true);
     } else if (action === "loan-out" || action === "loan-return") {
       const isReturn = action === "loan-return";
       markup = `<p class="dialog-hint">${isReturn ? `Piutang belum kembali: <strong data-privacy-value="receivable">${formatMoney(calculateTotals().receivable)}</strong>` : "Saldo utama akan berkurang dan jumlah ini tercatat sebagai piutang."}</p>` +
         fieldMarkup("Peminjam / keterangan", "description", { placeholder: "Contoh: Pinjaman untuk Budi" }) +
         fieldMarkup(isReturn ? "Nominal pengembalian" : "Nominal dipinjamkan", "amount", { money: true, placeholder: "0" }) +
         accountFieldMarkup();
-    } else if (action === "gold-buy") {
-      markup = fieldMarkup("Berat emas (gram)", "grams", { type: "number", step: "0.01", min: "0.01", placeholder: "0.00" }) +
-        fieldMarkup("Nominal pembelian", "amount", { money: true, placeholder: "0" }) +
-        accountFieldMarkup() +
-        checkboxMarkup("deductFromBalance", "Potong dari Saldo Utama", true);
-    } else if (action === "gold-sell") {
-      markup = `<p class="dialog-hint">Emas tersedia: <strong>${decimalFormat.format(calculateTotals().goldGrams)} gr</strong></p>` +
-        fieldMarkup("Berat emas (gram)", "grams", { type: "number", step: "0.01", min: "0.01", placeholder: "0.00" }) +
-        fieldMarkup("Nominal hasil penjualan", "amount", { money: true, placeholder: "0" }) +
-        accountFieldMarkup() +
-        checkboxMarkup("addToBalance", "Tambahkan ke Saldo Utama", true);
     } else {
       markup = `<p class="dialog-hint">Saldo utama saat ini (total): <strong data-privacy-value="balance">${formatMoney(calculateTotals().balance)}</strong>. Atur saldo akun yang dipilih tanpa mengubah riwayat transaksi.</p>` +
         accountFieldMarkup() +
@@ -720,6 +604,17 @@
     fields.innerHTML = markup;
     applyPrivacyState();
     bindMoneyFormatting(fields);
+    if (action === "debt-pay") {
+      $("#dialog-account").addEventListener("change", (event) => {
+        const account = event.currentTarget.value;
+        const totals = calculateTotals();
+        const label = account === "digital" ? "dompet digital/rekening" : "dompet biasa";
+        const group = account === "digital" ? "digital" : "cash";
+        const balance = account === "digital" ? totals.digitalBalance : totals.cashBalance;
+        $("#paymentBalanceHint").innerHTML = `Saldo ${label}: <strong data-privacy-value="${group}">${formatMoney(balance)}</strong>`;
+        applyPrivacyState();
+      });
+    }
     dialog.showModal();
     const firstInput = fields.querySelector("input:not([type=checkbox])");
     if (firstInput) firstInput.focus();
@@ -760,6 +655,12 @@
       return;
     }
     if (activeAction === "debt-pay" && amount > calculateTotals().debt) return alert("Nominal pembayaran melebihi total hutang.");
+    if (activeAction === "debt-pay" && formData.has("deductFromBalance")) {
+      const account = formData.get("account") === "digital" ? "digital" : "cash";
+      const totals = calculateTotals();
+      const availableBalance = account === "digital" ? totals.digitalBalance : totals.cashBalance;
+      if (amount > availableBalance) return alert(`Saldo ${account === "digital" ? "digital/rekening" : "dompet biasa"} tidak mencukupi untuk pembayaran ini.`);
+    }
     if (activeAction === "loan-return" && amount > calculateTotals().receivable) return alert("Nominal pengembalian melebihi total piutang yang belum kembali.");
 
     if (activeAction === "debt-add") {
@@ -768,14 +669,6 @@
       addEntry(newEntry(activeAction, { description, amount, extra: { account: formData.get("account"), deductFromBalance: formData.has("deductFromBalance") } }));
     } else if (activeAction === "loan-out" || activeAction === "loan-return") {
       addEntry(newEntry(activeAction, { description, amount, extra: { account: formData.get("account") } }));
-    } else if (activeAction === "gold-buy" || activeAction === "gold-sell") {
-      const grams = Number(formData.get("grams"));
-      if (!Number.isFinite(grams) || grams <= 0) return alert("Masukkan berat emas yang valid.");
-      if (activeAction === "gold-sell" && grams > calculateTotals().goldGrams + 0.000001) return alert("Berat emas yang dijual melebihi persediaan.");
-      const extra = activeAction === "gold-buy"
-        ? { grams, account: formData.get("account"), deductFromBalance: formData.has("deductFromBalance") }
-        : { grams, account: formData.get("account"), addToBalance: formData.has("addToBalance") };
-      addEntry(newEntry(activeAction, { description: description || entryLabel({ type: activeAction }), amount, extra }));
     }
     dialog.close();
   }
@@ -790,7 +683,6 @@
 
   updateCategoryOptions($("#transactionCategory"), "income");
   updateCategoryOptions($("#budgetCategory"), "expense");
-  updateCategoryOptions($("#recurringCategory"), $("#recurringType").value);
   $("#transactionDate").value = todayISO();
   $("#dayFilter").value = todayISO();
   document.querySelectorAll("input[name=type]").forEach((radio) => radio.addEventListener("change", () => {
@@ -800,12 +692,8 @@
     $("#transactionAccountLabel").textContent = type === "income" ? "Pilih akun tujuan pemasukan" : "Pilih akun sumber pengeluaran";
     updateCategoryOptions($("#transactionCategory"), type);
   }));
-  $("#recurringType").addEventListener("change", (event) => {
-    updateCategoryOptions($("#recurringCategory"), event.currentTarget.value);
-  });
   $("#amount").addEventListener("input", (event) => formatMoneyInput(event.currentTarget));
   $("#budgetAmount").addEventListener("input", (event) => formatMoneyInput(event.currentTarget));
-  $("#recurringAmount").addEventListener("input", (event) => formatMoneyInput(event.currentTarget));
   $("#monthFilter").addEventListener("change", (event) => {
     selectedMonth = event.currentTarget.value;
     render();
@@ -857,33 +745,6 @@
     event.currentTarget.reset();
     render();
   });
-  $("#recurringForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const amount = parseMoney(formData.get("amount") || "");
-    const day = Number(formData.get("day"));
-    const type = String(formData.get("type"));
-    const category = String(formData.get("category") || "");
-    const description = String(formData.get("description") || "").trim();
-    if (!description || !category || amount <= 0 || !Number.isInteger(day) || day < 1 || day > 28) {
-      return alert("Lengkapi transaksi berulang dengan nominal valid dan tanggal antara 1–28.");
-    }
-    data.recurringTransactions.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      type,
-      description,
-      category,
-      amount,
-      account: String(formData.get("account") || "cash"),
-      day,
-      startDate: todayISO()
-    });
-    event.currentTarget.reset();
-    updateCategoryOptions($("#recurringCategory"), $("#recurringType").value);
-    processRecurringTransactions();
-    saveData();
-    render();
-  });
   document.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => openAction(button.dataset.action)));
   $("#adjustBalanceButton").addEventListener("click", () => openAction("balance-adjust"));
   $("#dialogClose").addEventListener("click", () => dialog.close());
@@ -921,7 +782,7 @@
       if (!confirm("Import akan mengganti seluruh data yang tersimpan di perangkat ini. Lanjutkan?")) return;
       data = imported;
       if (!data.budgets) data.budgets = {};
-      if (!data.recurringTransactions) data.recurringTransactions = [];
+      delete data.recurringTransactions;
       const month = currentMonth();
       if (!data.months[month]) data.months[month] = [];
       data.activeMonth = month;
@@ -938,6 +799,5 @@
   });
 
   setupMonthRollover();
-  processRecurringTransactions();
   render();
 })();

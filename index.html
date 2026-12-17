@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101714">
-  <meta name="description" content="Catat pemasukan, pengeluaran, hutang, dan investasi emas secara lokal.">
+  <meta name="description" content="Catat pemasukan, pengeluaran, hutang, dan piutang secara lokal.">
   <title>Uangku — Keuangan Pribadi</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
@@ -107,23 +107,6 @@
           <div class="card-actions">
             <button class="text-action" type="button" data-action="loan-out">＋ Pinjamkan Uang</button>
             <button class="text-action muted-action" type="button" data-action="loan-return">✓ Catat Kembali</button>
-          </div>
-        </article>
-
-        <article class="summary-card">
-          <div class="card-heading">
-            <span class="card-icon gold-icon" aria-hidden="true">✦</span>
-            <span class="card-label">Investasi emas</span>
-          </div>
-          <p class="metric-amount" id="goldWeightValue">0,00 gr</p>
-          <p class="card-footnote gold-value-line"><span id="goldValue" data-privacy-value="gold">Nilai tercatat Rp 0</span>
-            <button class="privacy-toggle" type="button" data-privacy-toggle="gold" aria-label="Sembunyikan investasi emas" aria-pressed="false" title="Sembunyikan investasi emas">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-            </button>
-          </p>
-          <div class="card-actions">
-            <button class="text-action" type="button" data-action="gold-buy">＋ Beli Emas</button>
-            <button class="text-action muted-action" type="button" data-action="gold-sell">− Jual Emas</button>
           </div>
         </article>
 
@@ -284,57 +267,6 @@
         </article>
       </section>
 
-      <section class="panel recurring-panel">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">OTOMATIS SAAT APLIKASI DIBUKA</p>
-            <h2>Transaksi berulang</h2>
-          </div>
-          <span class="panel-spark" aria-hidden="true">↻</span>
-        </div>
-        <p class="section-caption">Transaksi bulanan dibuat satu kali saat aplikasi dibuka pada atau setelah tanggal jadwalnya.</p>
-        <form id="recurringForm" class="recurring-form">
-          <div>
-            <label class="field-label" for="recurringType">Tipe</label>
-            <select class="text-input" id="recurringType" name="type">
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label" for="recurringDescription">Keterangan</label>
-            <input class="text-input" id="recurringDescription" name="description" type="text" maxlength="120" placeholder="Contoh: Internet bulanan" required>
-          </div>
-          <div>
-            <label class="field-label" for="recurringCategory">Kategori</label>
-            <select class="text-input" id="recurringCategory" name="category" required></select>
-          </div>
-          <div>
-            <label class="field-label" for="recurringAmount">Nominal</label>
-            <div class="input-with-prefix">
-              <span>Rp</span>
-              <input class="text-input money-input" id="recurringAmount" name="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" required>
-            </div>
-          </div>
-          <div>
-            <label class="field-label" for="recurringAccount">Akun</label>
-            <select class="text-input" id="recurringAccount" name="account">
-              <option value="cash">Dompet biasa</option>
-              <option value="digital">Dompet digital/Rekening</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label" for="recurringDay">Tanggal setiap bulan</label>
-            <input class="text-input" id="recurringDay" name="day" type="number" min="1" max="28" value="1" required>
-          </div>
-          <button class="button button-primary recurring-submit" type="submit">Tambah jadwal</button>
-        </form>
-        <div class="recurring-list" id="recurringList"></div>
-        <div class="empty-state compact-empty" id="recurringEmpty">
-          <p>Belum ada transaksi berulang.</p>
-          <span>Jadwal hanya berjalan lokal saat aplikasi dibuka.</span>
-        </div>
-      </section>
     </main>
     <footer><span>Uangku</span> · Keuangan pribadi, tetap pribadi. Data hanya tersimpan di browser ini.</footer>
   </div>
