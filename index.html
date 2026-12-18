@@ -137,6 +137,20 @@
           </div>
           <p class="card-footnote" id="expenseCaption">Akumulasi bulan berjalan</p>
         </article>
+
+        <article class="summary-card">
+          <div class="card-heading">
+            <span class="card-icon expense-icon" aria-hidden="true">↗</span>
+            <span class="card-label" id="dailyExpenseLabel">Pengeluaran hari ini</span>
+          </div>
+          <div class="amount-inline">
+            <p class="metric-amount" id="dailyExpenseValue" data-privacy-value="dailyExpense">Rp 0</p>
+            <button class="privacy-toggle" type="button" data-privacy-toggle="dailyExpense" aria-label="Sembunyikan pengeluaran hari ini" aria-pressed="false" title="Sembunyikan pengeluaran hari ini">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <p class="card-footnote" id="dailyExpenseCaption">Reset setiap pukul 00.00 WIB</p>
+        </article>
       </section>
 
       <section class="content-grid">

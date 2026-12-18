@@ -159,7 +159,7 @@ h1 span { color: var(--accent); }
   background: linear-gradient(145deg, rgba(28,38,33,.98), rgba(22,30,26,.98));
   box-shadow: 0 8px 26px rgba(0,0,0,.08);
 }
-.summary-card:nth-child(4), .summary-card:nth-child(5) { grid-column: span 3; min-height: 167px; }
+.summary-card:nth-child(4), .summary-card:nth-child(5), .summary-card:nth-child(6) { grid-column: span 2; min-height: 167px; }
 .balance-card {
   position: relative;
   overflow: hidden;
@@ -602,6 +602,7 @@ body.light-theme .budget-numbers strong { color: #344239; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .summary-card, .summary-card:nth-child(4), .summary-card:nth-child(5) { grid-column: span 1; }
   .balance-card { grid-column: span 2 !important; }
+  .summary-card:nth-child(6) { grid-column: span 2; }
 }
 @media (max-width: 560px) {
   .app-shell { width: min(100% - 24px, 520px); }
@@ -616,7 +617,7 @@ body.light-theme .budget-numbers strong { color: #344239; }
   .month-pill { margin-top: 22px; padding: 8px 10px; font-size: 10px; white-space: nowrap; }
   .summary-grid { gap: 10px; }
   .summary-card { min-height: 158px; padding: 15px; border-radius: 13px; }
-  .summary-card:nth-child(4), .summary-card:nth-child(5) { min-height: 158px; }
+  .summary-card:nth-child(4), .summary-card:nth-child(5), .summary-card:nth-child(6) { min-height: 158px; }
   .balance-card { min-height: 151px; }
   .metric-amount { font-size: 20px; }
   .balance-amount { font-size: 27px; }

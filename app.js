@@ -4,7 +4,7 @@
   const STORAGE_KEY = "uangku-data-v1";
   const PRIVACY_KEY = "uangku-hidden-amount-groups";
   const LEGACY_PRIVACY_KEY = "uangku-hide-amounts";
-  const PRIVACY_GROUPS = ["balance", "cash", "digital", "debt", "receivable", "gold", "income", "expense"];
+  const PRIVACY_GROUPS = ["balance", "cash", "digital", "debt", "receivable", "gold", "income", "expense", "dailyExpense"];
   const PRIVACY_LABELS = {
     balance: "saldo utama",
     cash: "saldo dompet",
@@ -12,7 +12,8 @@
     debt: "total hutang",
     receivable: "piutang",
     income: "pemasukan",
-    expense: "pengeluaran"
+    expense: "pengeluaran",
+    dailyExpense: "pengeluaran hari ini"
   };
   const MONTHS_ID = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -25,18 +26,31 @@
   };
   const numberFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
   const decimalFormat = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  const wibDateParts = (date = new Date()) => Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date)
+      .filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
+      .map((part) => [part.type, part.value])
+  );
+  const dateFormat = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta"
+  });
+  const dateAtWibNoon = (date) => new Date(`${date}T12:00:00+07:00`);
 
   const $ = (selector) => document.querySelector(selector);
-  const currentMonth = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  };
-  const monthForDate = (date) => date.slice(0, 7);
   const todayISO = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const { year, month, day } = wibDateParts();
+    return `${year}-${month}-${day}`;
   };
+  const currentMonth = () => todayISO().slice(0, 7);
+  const monthForDate = (date) => date.slice(0, 7);
   const formatMoney = (value) => `Rp ${numberFormat.format(Math.round(value))}`;
   const formatMonth = (key) => {
     const [year, month] = key.split("-").map(Number);
@@ -233,6 +247,13 @@
     }, { income: 0, expense: 0 });
   }
 
+  function dailyExpenseTotal(date) {
+    return (data.months[monthForDate(date)] || []).reduce((total, entry) =>
+      entry.date === date && (entry.type === "expense" || entry.type === "debt-pay")
+        ? total + entry.amount
+        : total, 0);
+  }
+
   function entryLabel(entry) {
     const labels = {
       income: "Pemasukan",
@@ -251,6 +272,7 @@
   function updateSummary() {
     const totals = calculateTotals();
     const monthly = monthTotals(selectedMonth);
+    const today = todayISO();
     $("#balanceValue").textContent = formatMoney(totals.balance);
     $("#cashBalance").textContent = formatMoney(totals.cashBalance);
     $("#digitalBalance").textContent = formatMoney(totals.digitalBalance);
@@ -259,12 +281,21 @@
     $("#receivableTotals").textContent = `Dipinjamkan ${formatMoney(totals.lentTotal)} · Dikembalikan ${formatMoney(totals.returnedTotal)}`;
     $("#incomeValue").textContent = formatMoney(monthly.income);
     $("#expenseValue").textContent = formatMoney(monthly.expense);
+    $("#dailyExpenseValue").textContent = formatMoney(dailyExpenseTotal(today));
+    $("#dailyExpenseLabel").textContent = `Pengeluaran · ${dateFormat.format(dateAtWibNoon(today))}`;
+    $("#dailyExpenseCaption").textContent = "Reset setiap pukul 00.00 WIB";
     $("#incomeLabel").textContent = selectedMonth === currentMonth() ? "Pemasukan bulan ini" : `Pemasukan · ${formatMonth(selectedMonth)}`;
     $("#expenseLabel").textContent = selectedMonth === currentMonth() ? "Pengeluaran bulan ini" : `Pengeluaran · ${formatMonth(selectedMonth)}`;
     $("#incomeCaption").textContent = selectedMonth === currentMonth() ? "Akumulasi bulan berjalan" : `Rekap ${formatMonth(selectedMonth)}`;
     $("#expenseCaption").textContent = selectedMonth === currentMonth() ? "Akumulasi bulan berjalan" : `Rekap ${formatMonth(selectedMonth)}`;
     $("#currentMonthLabel").textContent = formatMonth(currentMonth());
-    $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
+    $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Jakarta"
+    }).format(new Date()).toUpperCase();
     $("#historyTotals").innerHTML =
       `<span class="in-total">Masuk <strong data-privacy-value="income">${formatMoney(monthly.income)}</strong></span>` +
       `<span class="out-total">Keluar <strong data-privacy-value="expense">${formatMoney(monthly.expense)}</strong></span>`;
@@ -423,7 +454,7 @@
     $("#emptyState").hidden = entries.length > 0;
     list.hidden = entries.length === 0;
     $("#emptyStateMessage").textContent = historyViewMode === "day"
-      ? `Belum ada transaksi pada ${dateFormat.format(new Date(`${selectedDate}T00:00:00`))}.`
+      ? `Belum ada transaksi pada ${dateFormat.format(dateAtWibNoon(selectedDate))}.`
       : `Belum ada transaksi di ${formatMonth(selectedMonth)}.`;
 
     for (const entry of entries) {
@@ -447,7 +478,7 @@
           ? entry.account === "digital" ? "Pembayaran digital · Dompet digital/Rekening" : "Pembayaran tunai · uang fisik"
           : accountLabel;
       const categoryDetail = entry.category ? ` · ${entry.category}` : "";
-      meta.textContent = `${entryLabel(entry)} · ${dateFormat.format(new Date(`${entry.date}T00:00:00`))} · ${accountDetail}${categoryDetail}${entry.grams ? ` · ${decimalFormat.format(entry.grams)} gr` : ""}`;
+      meta.textContent = `${entryLabel(entry)} · ${dateFormat.format(dateAtWibNoon(entry.date))} · ${accountDetail}${categoryDetail}${entry.grams ? ` · ${decimalFormat.format(entry.grams)} gr` : ""}`;
       details.append(description, meta);
 
       const amount = document.createElement("span");
@@ -681,6 +712,37 @@
     saveData();
   }
 
+  let displayedWibDate = todayISO();
+
+  function refreshForWibDateChange() {
+    const today = todayISO();
+    if (today === displayedWibDate) return;
+
+    const previousDate = displayedWibDate;
+    const previousMonth = data.activeMonth;
+    displayedWibDate = today;
+    const month = currentMonth();
+    if (!data.months[month]) data.months[month] = [];
+    data.activeMonth = month;
+    if (selectedMonth === previousMonth) selectedMonth = month;
+    if (historyViewMode === "day" && selectedDate === previousDate) {
+      selectedDate = today;
+      selectedMonth = month;
+    }
+    if (month !== previousMonth) saveData();
+    render();
+  }
+
+  function scheduleWibMidnightRefresh() {
+    const { year, month, day } = wibDateParts();
+    const nextMidnightUtc = Date.UTC(Number(year), Number(month) - 1, Number(day) + 1) - 7 * 60 * 60 * 1000;
+    const delay = Math.max(1000, nextMidnightUtc - Date.now());
+    setTimeout(() => {
+      refreshForWibDateChange();
+      scheduleWibMidnightRefresh();
+    }, delay);
+  }
+
   updateCategoryOptions($("#transactionCategory"), "income");
   updateCategoryOptions($("#budgetCategory"), "expense");
   $("#transactionDate").value = todayISO();
@@ -711,6 +773,9 @@
     selectedDate = event.currentTarget.value;
     selectedMonth = monthForDate(selectedDate);
     render();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshForWibDateChange();
   });
   $("#transactionForm").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -800,4 +865,5 @@
 
   setupMonthRollover();
   render();
+  scheduleWibMidnightRefresh();
 })();
